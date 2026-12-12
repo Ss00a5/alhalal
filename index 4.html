@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>نظام إدارة الحلال</title>
+<meta name="claude:search" content="نظام عربي بسيط لإدارة الأغنام: تسجيل الأعداد والمواليد والنافق، المصروفات والمبيعات بالريال السعودي، ولوحة تحكم وتقارير شهرية وسنوية مع تصدير إلى Excel. يشبه دفتر حسابات إلكتروني للمزارع.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--tx:#1f2a22;--mut:#6b7468;--pri:#2f6b3f;--pri2:#e3efe5;--bd:#e2ded3;--red:#b3402f;--grn:#2f6b3f;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161b17;--card:#212822;--tx:#eef1ec;--mut:#9aa595;--pri:#6fbf84;--pri2:#2a3a2d;--bd:#33402f;--red:#e87a68;--grn:#6fbf84}}
+:root[data-theme="dark"]{--bg:#161b17;--card:#212822;--tx:#eef1ec;--mut:#9aa595;--pri:#6fbf84;--pri2:#2a3a2d;--bd:#33402f;--red:#e87a68;--grn:#6fbf84}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Tahoma,"Segoe UI",system-ui,sans-serif;font-size:16px;line-height:1.6}
+.wrap{max-width:900px;margin:0 auto;padding:12px}
+h1{font-size:20px;margin:6px 0 10px}
+nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
+nav button{flex:0 0 auto;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:8px 14px;border-radius:20px;font:inherit;cursor:pointer}
+nav button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin:10px 0}
+.filter{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.filter .full{grid-column:1/-1}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:2px}
+input,select,textarea{width:100%;padding:9px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px}
+.stat small{color:var(--mut);display:block}.stat b{font-size:22px}
+.pos{color:var(--grn)}.neg{color:var(--red)}
+.btn{border:0;background:var(--pri);color:#fff;padding:9px 14px;border-radius:10px;font:inherit;cursor:pointer}
+.btn.alt{background:var(--pri2);color:var(--pri)}.btn.red{background:var(--red)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.item{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd)}
+.item:last-child{border:0}.item small{color:var(--mut);display:block}
+.tag{font-size:12px;background:var(--pri2);color:var(--pri);padding:1px 8px;border-radius:10px;margin-inline-start:6px}
+.acts{display:flex;gap:6px;flex:0 0 auto}.acts button{padding:5px 10px;font-size:13px}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}
+.empty{color:var(--mut);text-align:center;padding:20px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.modal form{background:var(--card);width:100%;max-width:480px;border-radius:16px 16px 0 0;padding:16px;max-height:92%;overflow:auto;display:grid;gap:10px}
+@media(min-width:600px){.modal{align-items:center}.modal form{border-radius:16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🐑 نظام إدارة الحلال</h1>
+<nav id="nav"></nav>
+<div class="card filter">
+<div><label>من تاريخ</label><input type="date" id="f1"></div>
+<div><label>إلى تاريخ</label><input type="date" id="f2"></div>
+<div class="full"><label>بحث</label><input id="fq" placeholder="ابحث في الملاحظات أو الأسماء أو النوع"></div>
+</div>
+<div id="app"></div>
+</div>
+<div id="modal"></div>
+<script>
+const KEY="halal_v1",TABS=[["dash","لوحة التحكم"],["sheep","الأغنام"],["exp","المصروفات"],["sale","المبيعات"],["rep","التقارير"]];
+const NAMES={open:"رصيد افتتاحي",buy:"شراء",birth:"مولود",dead:"نافق",sale:"بيع",exp:"مصروف"};
+const CATS=["أعلاف","شعير","تبن","أدوية","أجور العامل","ماء","أخرى"];
+let D=[],tab="dash",F={a:"",b:"",q:""},delId=null,canSave=true;
+try{D=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){D=[]}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>Number(n||0).toLocaleString("en-US",{maximumFractionDigits:2});
+const sar=n=>fmt(n)+" ر.س";
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const amt=r=>r.type==="sale"?r.qty*r.price:(r.type==="exp"||r.type==="buy")?+r.price||0:0;
+const delta=r=>({open:1,buy:1,birth:1,dead:-1,sale:-1}[r.type]||0)*(+r.qty||0);
+const view=()=>{const q=F.q.trim();return D.filter(r=>(!F.a||r.date>=F.a)&&(!F.b||r.date<=F.b)&&(!q||[r.note,r.buyer,r.cat,NAMES[r.type]].join(" ").includes(q))).sort((x,y)=>y.date.localeCompare(x.date)||y.id-x.id)};
+const sums=l=>{let e=0,s=0;l.forEach(r=>{if(r.type==="sale")s+=amt(r);else e+=amt(r)});return{e,s,n:s-e}};
+const cls=n=>n>=0?"pos":"neg";
+
+function nav(){$("nav").innerHTML=TABS.map(t=>`<button class="${tab===t[0]?"on":""}" data-t="${t[0]}">${t[1]}</button>`).join("")}
+$("nav").onclick=e=>{const t=e.target.dataset.t;if(t){tab=t;render()}};
+["f1","f2","fq"].forEach(id=>$(id).oninput=()=>{F.a=$("f1").value;F.b=$("f2").value;F.q=$("fq").value;render()});
+
+function list(rows,kinds,showQty){
+ if(!rows.length)return'<div class="empty">لا توجد عمليات</div>';
+ return rows.map(r=>{
+  const a=amt(r);
+  let main=`<b>${NAMES[r.type]}</b>${r.type==="exp"?`<span class="tag">${esc(r.cat)}</span>`:""}`;
+  if(r.type!=="exp")main+=` — ${fmt(r.qty)} رأس`;
+  if(a)main+=` — <span class="${r.type==="sale"?"pos":"neg"}">${sar(a)}</span>`;
+  let sub=r.date+(r.buyer?" · "+esc(r.buyer):"")+(r.type==="sale"?` · سعر الرأس ${sar(r.price)}`:"")+(r.note?" · "+esc(r.note):"");
+  return`<div class="item"><div>${main}<small>${sub}</small></div><div class="acts"><button class="btn alt" data-e="${r.id}">تعديل</button><button class="btn ${delId===r.id?"red":"alt"}" data-d="${r.id}">${delId===r.id?"تأكيد الحذف":"حذف"}</button></div></div>`}).join("");
+}
+
+function render(){
+ nav();const l=view(),S=sums(l),cnt=D.reduce((a,r)=>a+delta(r),0);let h="";
+ if(tab==="dash"){
+  h=remind()+`<div class="grid">
+  <div class="stat"><small>عدد الأغنام الحالي</small><b>${fmt(cnt)}</b></div>
+  <div class="stat"><small>إجمالي المصروفات</small><b class="neg">${sar(S.e)}</b></div>
+  <div class="stat"><small>إجمالي المبيعات</small><b class="pos">${sar(S.s)}</b></div>
+  <div class="stat"><small>صافي ${S.n>=0?"الربح":"الخسارة"}</small><b class="${cls(S.n)}">${sar(Math.abs(S.n))}</b></div></div>
+  <p style="color:var(--mut);font-size:13px">المبالغ حسب الفترة المحددة أعلاه (أو كل الفترات إن لم تحدد). عدد الأغنام يُحسب من كل العمليات.</p>
+  <div class="row"><button class="btn" data-n="buy">+ إضافة أغنام</button><button class="btn" data-n="exp">+ مصروف</button><button class="btn" data-n="sale">+ بيع</button></div>`;
+ }else if(tab==="sheep"){
+  const rows=l.filter(r=>["open","buy","birth","dead"].includes(r.type));
+  h=`<div class="card"><b>العدد الحالي: ${fmt(cnt)}</b></div><div class="row"><button class="btn" data-n="buy">+ شراء</button><button class="btn" data-n="birth">+ مواليد</button><button class="btn" data-n="dead">+ نافق</button><button class="btn alt" data-n="open">+ رصيد افتتاحي</button></div><div class="card">${list(rows)}</div>`;
+ }else if(tab==="exp"){
+  const rows=l.filter(r=>r.type==="exp"),t=rows.reduce((a,r)=>a+amt(r),0);
+  h=`<div class="card"><b>إجمالي المصروفات: <span class="neg">${sar(t)}</span></b></div><div class="row"><button class="btn" data-n="exp">+ إضافة مصروف</button></div><div class="card">${list(rows)}</div>`;
+ }else if(tab==="sale"){
+  const rows=l.filter(r=>r.type==="sale"),t=rows.reduce((a,r)=>a+amt(r),0);
+  h=`<div class="card"><b>إجمالي المبيعات: <span class="pos">${sar(t)}</span></b></div><div class="row"><button class="btn" data-n="sale">+ تسجيل بيع</button></div><div class="card">${list(rows)}</div>`;
+ }else{
+  const grp=f=>{const m={};l.forEach(r=>{const k=r.date.slice(0,f);(m[k]=m[k]||[]).push(r)});return Object.keys(m).sort().reverse().map(k=>{const s=sums(m[k]);return`<tr><td>${k}</td><td>${sar(s.e)}</td><td>${sar(s.s)}</td><td class="${cls(s.n)}">${s.n<0?"-":""}${sar(Math.abs(s.n))}</td></tr>`}).join("")||'<tr><td colspan="4" class="empty">لا توجد بيانات</td></tr>'};
+  const tb=(t,b)=>`<div class="card"><b>${t}</b><div class="tw"><table><tr><th>الفترة</th><th>المصروفات</th><th>المبيعات</th><th>الصافي</th></tr>${b}</table></div></div>`;
+  h=`<div class="card"><b>الفترة المحددة</b><p>المصروفات: ${sar(S.e)}<br>المبيعات: ${sar(S.s)}<br>الصافي (${S.n>=0?"ربح":"خسارة"}): <b class="${cls(S.n)}">${sar(Math.abs(S.n))}</b></p><button class="btn" id="xp">تصدير إلى Excel</button> <button class="btn alt" id="bk">نسخة احتياطية</button> <label class="btn alt" style="display:inline-block;margin:0">استرجاع من ملف<input type="file" id="rs" accept=".json" hidden></label></div>`+tb("التقرير الشهري",grp(7))+tb("التقرير السنوي",grp(4));
+ }
+ $("app").innerHTML=h;
+ const x=$("xp");if(x){x.onclick=exportCsv;$("bk").onclick=backup;$("rs").onchange=e=>{if(e.target.files[0])restore(e.target.files[0])}}
+}
+$("app").onclick=e=>{const t=e.target;
+ if(t.dataset.n)form(t.dataset.n);
+ else if(t.dataset.e)form(null,+t.dataset.e);
+ else if(t.dataset.d){const id=+t.dataset.d;if(delId===id){D=D.filter(r=>r.id!==id);delId=null;save()}else delId=id;render()}
+ else if(delId!==null){delId=null;render()}};
+
+function form(kind,id){
+ const r=id?D.find(x=>x.id===id):{type:kind,date:today(),qty:"",price:"",cat:CATS[0],buyer:"",note:""};
+ const k=r.type,pl=k==="sale"?"سعر بيع الرأس (ر.س)":k==="exp"?"المبلغ (ر.س)":"سعر الشراء الإجمالي (اختياري)";
+ $("modal").innerHTML=`<div class="modal"><form id="fm"><b>${id?"تعديل":"إضافة"}: ${NAMES[k]}</b>
+ <div><label>التاريخ</label><input type="date" name="date" value="${r.date}" required></div>
+ ${k!=="exp"?`<div><label>العدد</label><input type="number" name="qty" min="1" step="1" value="${esc(r.qty)}" required></div>`:""}
+ ${["sale","exp","buy"].includes(k)?`<div><label>${pl}</label><input type="number" name="price" min="0" step="any" value="${esc(r.price)}" ${k==="buy"?"":"required"}></div>`:""}
+ ${k==="exp"?`<div><label>نوع المصروف</label><select name="cat">${CATS.map(c=>`<option ${c===r.cat?"selected":""}>${c}</option>`).join("")}</select></div>`:""}
+ ${k==="sale"?`<div><label>اسم المشتري (اختياري)</label><input name="buyer" value="${esc(r.buyer)}"></div>`:""}
+ <div><label>ملاحظات (اختياري)</label><textarea name="note" rows="2">${esc(r.note)}</textarea></div>
+ <div class="row"><button class="btn">حفظ</button><button type="button" class="btn alt" id="cx">إلغاء</button></div></form></div>`;
+ $("cx").onclick=()=>$("modal").innerHTML="";
+ $("fm").onsubmit=ev=>{ev.preventDefault();const f=new FormData(ev.target),o=id?r:{id:Date.now(),type:k};
+  o.date=f.get("date");o.qty=+f.get("qty")||0;o.price=+f.get("price")||0;o.cat=f.get("cat")||"";o.buyer=f.get("buyer")||"";o.note=f.get("note")||"";
+  if(k==="sale"){const cur=D.reduce((a,x)=>a+(x.id===o.id?0:delta(x)),0);if(o.qty>cur&&!window._ok){$("fm").insertAdjacentHTML("afterbegin",`<b class="neg">تنبيه: العدد المباع (${o.qty}) أكبر من العدد الحالي (${cur}). اضغط حفظ مرة أخرى للمتابعة.</b>`);window._ok=1;return}}
+  window._ok=0;if(!id)D.push(o);save();$("modal").innerHTML="";render()};
+}
+
+function dl(n,b){const u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+function backup(){dl("نسخة-احتياطية-الحلال-"+today()+".json",new Blob([JSON.stringify(D)],{type:"application/json"}));try{localStorage.setItem("halal_last_backup",today())}catch(e){}render()}
+function restore(file){const r=new FileReader();r.onload=()=>{try{const a=JSON.parse(r.result);if(!Array.isArray(a))throw 0;if(confirm("سيتم استبدال البيانات الحالية ببيانات الملف ("+a.length+" عملية). متابعة؟")){D=a;save();render()}}catch(e){alert("الملف غير صالح")}};r.readAsText(file)}
+function remind(){let l="";try{l=localStorage.getItem("halal_last_backup")||""}catch(e){}if(!D.length)return"";const old=!l||(Date.now()-new Date(l))/864e5>7;return old?`<div class="card neg">⚠️ ${l?"آخر نسخة احتياطية: "+l:"لم تحفظ نسخة احتياطية بعد"}. من صفحة التقارير اضغط «نسخة احتياطية» واحتفظ بالملف.</div>`:""}
+async function exportCsv(){
+ const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"',l=view().slice().reverse(),S=sums(l);
+ let c=["النوع","التاريخ","التصنيف","العدد","المبلغ (ر.س)","المشتري","ملاحظات"].map(q).join(",")+"\n";
+ l.forEach(r=>c+=[NAMES[r.type],r.date,r.cat,r.type==="exp"?"":r.qty,amt(r)||"",r.buyer,r.note].map(q).join(",")+"\n");
+ c+="\n"+[q("إجمالي المصروفات"),"","","",S.e].join(",")+"\n"+[q("إجمالي المبيعات"),"","","",S.s].join(",")+"\n"+[q("الصافي"),"","","",S.n].join(",")+"\n";
+ dl("تقرير-الحلال.csv",new Blob(["\ufeff"+c],{type:"text/csv;charset=utf-8"}));
+}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+render();
+</script>
+</body>
+</html>
